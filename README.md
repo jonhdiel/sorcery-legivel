@@ -1,6 +1,6 @@
 # Sorcery! Legível
 
-Mod de acessibilidade para **Sorcery!** (inkle, versão do Steam). Troca as fontes finas do
+Mod de acessibilidade para **Sorcery!** (inkle, versão do Steam, partes 1 e 2). Troca as fontes finas do
 jogo (Baskerville) por uma fonte feita para baixa visão, a
 [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/), com traço mais grosso e
 tamanho ajustável.
@@ -85,6 +85,10 @@ docs/              documentação dos formatos
 ```
 
 Testes: `.venv\Scripts\python -m unittest discover tests`
+
+## Problemas conhecidos
+
+Veja [CHANGELOG.md](CHANGELOG.md).
 
 ## Licenças
 
