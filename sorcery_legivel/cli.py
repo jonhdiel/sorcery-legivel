@@ -32,7 +32,7 @@ PACOTE = "common.obb"
 PASTA_BACKUPS = os.path.join(RAIZ, "backup")
 
 # jogos já testados com o mod (nome da pasta no Steam)
-JOGOS_TESTADOS = {"Sorcery!"}
+JOGOS_TESTADOS = {"Sorcery!", "Sorcery! 3", "Sorcery! 4"}  # 3 e 4: mesmo common.obb do 1
 
 # fonte do jogo -> estilo na família nova
 FONTES_ALVO = {
@@ -161,32 +161,61 @@ def _origem_pacote(jogo: Jogo) -> str:
     return jogo.no_jogo
 
 
-def _gerar_tudo(origem: str, args) -> dict[str, appack.ArquivoNovo]:
+def _modulo_fontes(pac: appack.Pacote, args) -> dict[str, appack.ArquivoNovo]:
+    """Troca as fontes Baskerville (história, opções, bandeiras) pela família escolhida."""
     trocar = {"Regular": "Bold", "Italic": "BoldItalic"} if args.negrito else {}
+    saida = {}
+    for nome, estilo in FONTES_ALVO.items():
+        if nome + ".font" not in pac or nome + ".ktx" not in pac:
+            print(f"  {nome}: não existe neste jogo, pulando")
+            continue
+        estilo = trocar.get(estilo, estilo)
+        original = fontex.ler(pac.ler(nome + ".font"))
+        atlas = Image.open(io.BytesIO(pac.ler(nome + ".ktx"))).convert("L")
+        ttf = _arquivo_familia(args.familia, estilo)
+        dados_font, png, copiados = gerador.gerar(original, atlas, ttf, _reservas(estilo), _opcoes(args))
+        if copiados and args.detalhes:
+            print(f"  {nome}: {len(copiados)} símbolos do jogo mantidos do original")
+        saida[nome + ".font"] = appack.ArquivoNovo(dados_font, comprimir=True)
+        saida[nome + ".ktx"] = appack.ArquivoNovo(png)
+        print(f"  {nome} <- {os.path.basename(ttf)}")
+    return saida
+
+
+def _modulo_livro(pac: appack.Pacote, args) -> dict[str, appack.ArquivoNovo]:
+    """Reescreve as descrições nas páginas do livro de magias."""
+    if "spellBook.json" not in pac:
+        print("  livro de magias não encontrado neste jogo, pulando")
+        return {}
+    so = {int(x) for x in args.livro_paginas.split(",")} if args.livro_paginas else None
+    op = livro.OpcoesLivro(fonte=_arquivo_familia(args.familia, "Bold" if args.negrito else "Regular"))
+    formato = "png" if args.comando == "previa" else "crn"
+    return {nome: appack.ArquivoNovo(img) for nome, img in livro.gerar(pac, op, so, formato=formato).items()}
+
+
+# Módulos do mod: cada um devolve os arquivos que troca no common.obb.
+MODULOS = {
+    "fontes": _modulo_fontes,
+    "livro": _modulo_livro,
+}
+
+
+def _modulos(args) -> list[str]:
+    escolhidos = [m.strip() for m in args.modulos.split(",") if m.strip()]
+    desconhecidos = [m for m in escolhidos if m not in MODULOS]
+    if desconhecidos or not escolhidos:
+        raise SystemExit(f"módulo desconhecido: {desconhecidos}; use {', '.join(MODULOS)}")
+    return escolhidos
+
+
+def _gerar_tudo(origem: str, args) -> dict[str, appack.ArquivoNovo]:
     substituicoes = {}
     with appack.Pacote(origem) as pac:
-        for nome, estilo in FONTES_ALVO.items():
-            if nome + ".font" not in pac or nome + ".ktx" not in pac:
-                print(f"  {nome}: não existe neste jogo, pulando")
-                continue
-            estilo = trocar.get(estilo, estilo)
-            original = fontex.ler(pac.ler(nome + ".font"))
-            atlas = Image.open(io.BytesIO(pac.ler(nome + ".ktx"))).convert("L")
-            ttf = _arquivo_familia(args.familia, estilo)
-            dados_font, png, copiados = gerador.gerar(original, atlas, ttf, _reservas(estilo), _opcoes(args))
-            if copiados and args.detalhes:
-                print(f"  {nome}: {len(copiados)} símbolos do jogo mantidos do original")
-            substituicoes[nome + ".font"] = appack.ArquivoNovo(dados_font, comprimir=True)
-            substituicoes[nome + ".ktx"] = appack.ArquivoNovo(png)
-            print(f"  {nome} <- {os.path.basename(ttf)}")
-        if getattr(args, "livro", False) and "spellBook.json" in pac:
-            so = {int(x) for x in args.livro_paginas.split(",")} if getattr(args, "livro_paginas", None) else None
-            op = livro.OpcoesLivro(fonte=_arquivo_familia(args.familia, "Bold" if args.negrito else "Regular"))
-            formato = "png" if getattr(args, "comando", "") == "previa" else "crn"
-            for nome, img in livro.gerar(pac, op, so, formato=formato).items():
-                substituicoes[nome] = appack.ArquivoNovo(img)
+        for nome in _modulos(args):
+            print(f"   módulo {nome}:")
+            substituicoes.update(MODULOS[nome](pac, args))
     if not substituicoes:
-        raise SystemExit("nenhuma das fontes conhecidas existe neste jogo")
+        raise SystemExit("nada a trocar neste jogo")
     return substituicoes
 
 
@@ -330,7 +359,7 @@ def _instalar(jogo: Jogo, args):
     est["instalado_sha256"] = _sha256(jogo.no_jogo)
     est["config"] = {"familia": os.path.basename(os.path.normpath(args.familia)), "tamanho": args.tamanho,
                      "peso": args.peso, "espaco": args.espaco, "negrito": args.negrito,
-                     "livro": args.livro, "livro_paginas": args.livro_paginas}
+                     "modulos": _modulos(args), "livro_paginas": args.livro_paginas}
     jogo.salvar_estado(est)
     print("   pronto!")
 
@@ -380,8 +409,9 @@ def main(argv=None):
         sp.add_argument("--espaco", type=float, default=0, help="espaço extra entre letras, em %% do em")
         sp.add_argument("--negrito", action="store_true", help="usar a versão negrito no texto normal")
         sp.add_argument("--detalhes", action="store_true", help="mostrar mais informações")
-        sp.add_argument("--livro", action="store_true",
-                        help="EXPERIMENTAL: reescrever também as descrições no livro de magias")
+        sp.add_argument("--modulos", default=",".join(MODULOS),
+                        help="o que aplicar, separado por vírgula: fontes (texto da história, opções, "
+                             "bandeiras), livro (descrições do livro de magias). Padrão: todos")
         sp.add_argument("--livro-paginas", help="só estas páginas do livro (ex.: 25,53), para testar")
 
     sub.add_parser("jogos", help="lista os Sorcery! encontrados").set_defaults(func=cmd_jogos)
@@ -392,9 +422,9 @@ def main(argv=None):
     sp = sub.add_parser("instalar"); opcoes_fonte(sp); sp.set_defaults(func=cmd_instalar)
     sub.add_parser("restaurar").set_defaults(func=cmd_restaurar)
 
-    args = p.parse_args(argv)
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         sys.stdout.reconfigure(encoding="utf-8")
+    args = p.parse_args(argv)
     _migrar_backup_antigo()
     args.func(args)
 
