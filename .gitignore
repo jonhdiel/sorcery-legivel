@@ -25,3 +25,6 @@ dist/
 
 # Ferramentas baixadas automaticamente (crunch)
 ferramentas/
+
+# Páginas geradas (retomar instalação interrompida)
+cache/
