@@ -1,61 +1,66 @@
-# Histórico de versões
+# Changelog
+
+**Languages:** English | [Português (Brasil)](CHANGELOG.pt-BR.md)
 
 ## 1.1.1 (2026-12-10)
 
-- Livro de magias: as páginas das magias **SSS** e **FOG**, que são escuras com texto claro,
-  agora também são reescritas (texto quase branco). Todas as 340 páginas são reconhecidas.
-- O texto novo não sobe mais por cima de títulos coloridos, mesmo vermelho escuro em página
-  escura, e sobe no máximo 220 px.
-- As outras 332 páginas saem idênticas às da 1.1.0, então o cache continua valendo.
+- Spellbook: the pages of the **SSS** and **FOG** spells, which have dark paper and light
+  text, are now rewritten too (near-white text). All 340 pages are recognized.
+- The new text no longer grows over colored headings, even dark red on a dark page, and
+  grows at most 220 px upwards.
+- The other 332 pages come out identical to 1.1.0, so the page cache stays valid.
+- Documentation in English (default) and Brazilian Portuguese.
 
 ## 1.1.0 (2026-12-10)
 
-Testado no Sorcery! (partes 1 e 2). *Sorcery! 3* e *Sorcery! 4* usam o mesmo `common.obb`,
-idêntico byte a byte, e recebem exatamente o mesmo arquivo modificado.
+Tested in-game on Sorcery! (parts 1 and 2) and Sorcery! 3. *Sorcery! 3* and *Sorcery! 4* ship
+the same `common.obb`, byte for byte, and get exactly the same modified file.
 
-### Novidades
+### New
 
-- **Livro de magias** (módulo `livro`): as descrições das magias, que são parte das imagens
-  das páginas, são reescritas com a fonte nova, quase pretas e maiores quando há espaço.
-  332 das 340 páginas.
-- **Módulos:** `--modulos fontes,livro` escolhe o que aplicar (padrão: os dois).
-- **Sorcery! 3 e 4:** os comandos encontram sozinhos todos os Sorcery! nas bibliotecas do
-  Steam e aplicam em cada um. O comando `jogos` lista os encontrados.
-- **Retomada:** as páginas prontas ficam em `cache/livro/`. Se a geração for interrompida,
-  a próxima execução continua de onde parou; só é refeito o que falhou ou mudou.
-- Geração com metade dos núcleos, uma thread por compressão e prioridade baixa.
+- **Spellbook** (`livro` module): the spell descriptions, which are part of the page images,
+  are rewritten in the new typeface, near-black and larger when there is room. 332 of the 340
+  pages.
+- **Modules:** `--modulos fontes,livro` chooses what to apply (default: both).
+- **Sorcery! 3 and 4:** commands find every Sorcery! game in the Steam libraries and apply to
+  each one. The `jogos` command lists them.
+- **Resume:** finished pages are kept in `cache/livro/`. If generation is interrupted, the next
+  run continues where it stopped; only what failed or changed is redone.
+- Generation uses half of the CPU cores, one thread per compression and low priority.
 
-### Correções e segurança
+### Fixes and safety
 
-- O pacote é remontado sem guardar os dados substituídos: com os dois módulos o
-  `common.obb` fica só 0,7 MB maior que o original.
-- O instalar recusa pacotes que cresçam mais de 32 MB. Numa versão de teste, um pacote de
-  784 MB fez o jogo (32 bits) não carregar a parte 2 e oferecer começar do zero.
-- Backup separado por jogo em `backup/<nome do jogo>/` (o da 1.0 é movido sozinho).
-- `restaurar` não faz nada em jogos onde o mod nunca foi instalado.
+- The package is rebuilt without keeping the replaced data: with both modules `common.obb`
+  is only 0.7 MB larger than the original.
+- Install refuses packages that grow by more than 32 MB. In a test build, a 784 MB package
+  made the game (32-bit) fail to load part 2 and offer to start over.
+- Separate backup per game in `backup/<game name>/` (the 1.0 backup is moved automatically).
+- `restaurar` does nothing on games where the mod was never installed.
 
-### Problemas conhecidos
+### Known issues
 
-- As páginas das magias **SSS** e **FOG** continuam com o texto original (corrigido na 1.1.1).
-- A cor do texto da história e das opções vem do código do jogo e não muda.
-- O ajuste fino entre pares de letras (kerning) da fonte nova ainda não é aproveitado.
+- The **SSS** and **FOG** pages keep the original text (fixed in 1.1.1).
+- The color of the story text and choices comes from the game's code and does not change.
+- The new typeface's kerning (fine spacing between letter pairs) is not used yet.
 
 ## 1.0.0 (2026-12-10)
 
-Primeira versão, testada no Sorcery! (partes 1 e 2, Steam).
+First release, tested on Sorcery! (parts 1 and 2, Steam).
 
-- Troca as fontes Baskerville (normal, itálico, negrito, negrito itálico) pela
-  Atkinson Hyperlegible, com traço engrossado (`--peso`, padrão 2).
-- Opções `--tamanho`, `--peso`, `--espaco`, `--negrito` e `--familia` (qualquer fonte .ttf/.otf).
-- Mantém os símbolos próprios do jogo (runas de magia) copiando do atlas original.
-- Backup automático, `restaurar` e conferência do pacote antes de instalar.
-- `previa` gera imagens de antes/depois sem mexer no jogo.
-- Atalhos `instalar.bat`, `restaurar.bat` e `previa.bat`.
+- Replaces the Baskerville fonts (regular, italic, bold, bold italic) with Atkinson
+  Hyperlegible, with thickened strokes (`--peso`, default 2).
+- Options `--tamanho`, `--peso`, `--espaco`, `--negrito` and `--familia` (any .ttf/.otf
+  typeface).
+- Keeps the game's own symbols (spell runes) by copying them from the original atlas.
+- Automatic backup, `restaurar` and package verification before installing.
+- `previa` generates before/after images without touching the game.
+- Shortcuts `instalar.bat`, `restaurar.bat` and `previa.bat`.
 
-### Problemas conhecidos
+### Known issues
 
-- A cor do texto (cinza no pergaminho, lilás nas opções) vem do código do jogo e não muda.
-- Algumas bandeiras do mapa com textos longos ficam com a última letra atrás do mastro
-  (por exemplo, "RETREAT TO THE WELL"). O texto novo é mais estreito que o original, então
-  isso parece ser do próprio jogo.
-- O ajuste fino entre pares de letras (kerning) da fonte nova ainda não é aproveitado.
+- The text color (gray on the parchment, lilac on the choices) comes from the game's code and
+  does not change.
+- Some map flags with long text have their last letter behind the pole (e.g. "RETREAT TO THE
+  WELL"). The new text is narrower than the original, so this seems to come from the game
+  itself.
+- The new typeface's kerning (fine spacing between letter pairs) is not used yet.

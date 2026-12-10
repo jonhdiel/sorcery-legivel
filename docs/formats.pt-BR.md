@@ -1,5 +1,7 @@
 # Formatos de arquivo do Sorcery! (versão Steam)
 
+**Idiomas:** [English](formats.md) | Português (Brasil)
+
 O que está aqui foi descoberto analisando os arquivos instalados. Não há documentação
 oficial. Todos os números são little-endian.
 
