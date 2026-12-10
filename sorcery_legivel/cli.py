@@ -179,7 +179,7 @@ def _gerar_tudo(origem: str, args) -> dict[str, appack.ArquivoNovo]:
             substituicoes[nome + ".font"] = appack.ArquivoNovo(dados_font, comprimir=True)
             substituicoes[nome + ".ktx"] = appack.ArquivoNovo(png)
             print(f"  {nome} <- {os.path.basename(ttf)}")
-        if not getattr(args, "sem_livro", False) and "spellBook.json" in pac:
+        if getattr(args, "livro", False) and "spellBook.json" in pac:
             so = {int(x) for x in args.livro_paginas.split(",")} if getattr(args, "livro_paginas", None) else None
             op = livro.OpcoesLivro(fonte=_arquivo_familia(args.familia, "Bold" if args.negrito else "Regular"))
             for nome, png in livro.gerar(pac, op, so).items():
@@ -206,6 +206,19 @@ def _conferir(original: str, novo: str, substituicoes: dict[str, appack.ArquivoN
             elif a.ler_bruto(nome) != b.ler_bruto(nome):
                 raise RuntimeError(f"{nome}: arquivo original alterado")
     print("  pacote conferido.")
+
+
+# O jogo é 32 bits e mapeia os .obb na memória. Com o common.obb em 784 MB (páginas do livro
+# em PNG), o s2.obb deixou de carregar ("Exec format error") e o jogo não abriu o save da
+# parte 2. Por isso o pacote novo não pode crescer muito em relação ao original.
+CRESCIMENTO_MAXIMO = 32 << 20  # bytes
+
+
+def _conferir_tamanho(original: str, novo: str):
+    extra = os.path.getsize(novo) - os.path.getsize(original)
+    if extra > CRESCIMENTO_MAXIMO:
+        raise SystemExit(f"o pacote novo ficaria {extra >> 20} MB maior que o original; o jogo (32 bits) pode "
+                         f"não conseguir carregar as outras partes. Nada foi instalado.")
 
 
 def _cabecalho(jogo: Jogo):
@@ -301,7 +314,8 @@ def _instalar(jogo: Jogo, args):
     appack.escrever_pacote(jogo.backup, temporario, substituicoes)
     try:
         _conferir(jogo.backup, temporario, substituicoes)
-    except Exception:
+        _conferir_tamanho(jogo.backup, temporario)
+    except BaseException:
         os.remove(temporario)
         raise
     try:
@@ -312,7 +326,7 @@ def _instalar(jogo: Jogo, args):
     est["instalado_sha256"] = _sha256(jogo.no_jogo)
     est["config"] = {"familia": os.path.basename(os.path.normpath(args.familia)), "tamanho": args.tamanho,
                      "peso": args.peso, "espaco": args.espaco, "negrito": args.negrito,
-                     "livro": not args.sem_livro, "livro_paginas": args.livro_paginas}
+                     "livro": args.livro, "livro_paginas": args.livro_paginas}
     jogo.salvar_estado(est)
     print("   pronto!")
 
@@ -362,7 +376,8 @@ def main(argv=None):
         sp.add_argument("--espaco", type=float, default=0, help="espaço extra entre letras, em %% do em")
         sp.add_argument("--negrito", action="store_true", help="usar a versão negrito no texto normal")
         sp.add_argument("--detalhes", action="store_true", help="mostrar mais informações")
-        sp.add_argument("--sem-livro", action="store_true", help="não mexer nas páginas do livro de magias")
+        sp.add_argument("--livro", action="store_true",
+                        help="EXPERIMENTAL: reescrever as páginas do livro de magias (ainda grande demais para o jogo)")
         sp.add_argument("--livro-paginas", help="só estas páginas do livro (ex.: 25,53), para testar")
 
     sub.add_parser("jogos", help="lista os Sorcery! encontrados").set_defaults(func=cmd_jogos)
