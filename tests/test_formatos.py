@@ -41,20 +41,28 @@ class TestAppack(unittest.TestCase):
             origem, destino = os.path.join(d, "a.obb"), os.path.join(d, "b.obb")
             arquivos = {"x.png": b"\x89PNG" + b"1" * 50, "pasta/y.json": b"{}", "z.font": b"z" * 7}
             _pacote_sintetico(origem, arquivos)
-            appack.escrever_pacote(origem, destino, {"pasta/y.json": b'{"novo": true}'})
+            fonte_nova = b"fontex02" + b"\0" * 500  # comprime bem
+            appack.escrever_pacote(origem, destino, {
+                "pasta/y.json": appack.ArquivoNovo(b'{"novo": true}'),
+                "z.font": appack.ArquivoNovo(fonte_nova, comprimir=True),
+            })
             with appack.Pacote(destino) as p:
                 self.assertEqual(p.nomes(), list(arquivos))
                 self.assertEqual(p.ler("x.png"), arquivos["x.png"])
-                self.assertEqual(p.ler("z.font"), arquivos["z.font"])
                 self.assertEqual(p.ler("pasta/y.json"), b'{"novo": true}')
                 self.assertTrue(all(e.posicao % 16 == 0 for e in p.entradas))
+                # comprimido: o jogo só descomprime quando os dois tamanhos diferem
+                e = next(e for e in p.entradas if e.nome == "z.font")
+                self.assertTrue(e.comprimido)
+                self.assertEqual(e.tamanho_real, len(fonte_nova))
+                self.assertEqual(p.ler("z.font"), fonte_nova)
 
     def test_nome_inexistente(self):
         with tempfile.TemporaryDirectory() as d:
             origem = os.path.join(d, "a.obb")
             _pacote_sintetico(origem, {"a": b"1"})
             with self.assertRaises(KeyError):
-                appack.escrever_pacote(origem, os.path.join(d, "b.obb"), {"b": b"2"})
+                appack.escrever_pacote(origem, os.path.join(d, "b.obb"), {"b": appack.ArquivoNovo(b"2")})
 
 
 class TestFontex(unittest.TestCase):

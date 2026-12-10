@@ -31,11 +31,17 @@ Entrada do índice:
 
 ```
 u32 posição do nome   u32 tamanho do nome
-u32 posição dos dados u32 tamanho   u32 tamanho (repetido; sempre igual nos arquivos vistos)
+u32 posição dos dados u32 tamanho guardado   u32 tamanho real (descomprimido)
 ```
 
-O conteúdo não tem compressão no nível do pacote, mas muitos arquivos (`.json`, `.font`)
-estão comprimidos com zlib e começam com `78 DA`. O jogo detecta isso sozinho.
+Quando os dois tamanhos são **diferentes**, os dados estão comprimidos com zlib (começam com
+`78 DA`) e o jogo descomprime ao carregar. Quando são **iguais**, o arquivo está guardado
+como é. Os `.font` e os `.json` maiores são comprimidos; imagens (`.ktx`, `.png`) não.
+
+> Na primeira versão do mod, o `.font` foi gravado comprimido mas com os dois tamanhos
+> iguais. O jogo leu os bytes comprimidos como se fossem a fonte e fechou com
+> `AP_Font_Data.m:72 Check failed: 0 == memcmp(_header->magic, "fontex02", 8)`.
+> Por isso o `instalar` relê o pacote novo antes de colocar no jogo.
 
 Para trocar arquivos, o mod copia toda a área de dados original, adiciona os arquivos novos
 no fim e reescreve os nomes e o índice. Os dados antigos dos arquivos trocados continuam no
@@ -45,7 +51,7 @@ pacote, sem uso.
 
 Cada fonte tem dois arquivos com o mesmo nome:
 
-- `Nome.font`: descritor (abaixo), comprimido com zlib.
+- `Nome.font`: descritor (abaixo), guardado comprimido com zlib.
 - `Nome.ktx`: apesar da extensão, é um **PNG** em tons de cinza 1024×1024 com as letras
   brancas sobre fundo preto. O jogo usa o valor do pixel como opacidade e pinta na cor do
   texto. É um mapa de cobertura comum, não um campo de distância (SDF).

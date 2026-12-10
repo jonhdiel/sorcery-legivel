@@ -15,7 +15,6 @@ import io
 import json
 import os
 import sys
-import zlib
 
 from PIL import Image
 
@@ -103,10 +102,29 @@ def _gerar_tudo(origem: str, args) -> dict[str, bytes]:
             dados_font, png, copiados = gerador.gerar(original, atlas, ttf, _reservas(estilo), _opcoes(args))
             if copiados and args.detalhes:
                 print(f"  {nome}: {len(copiados)} símbolos do jogo mantidos do original")
-            substituicoes[nome + ".font"] = zlib.compress(dados_font, 9)
-            substituicoes[nome + ".ktx"] = png
+            substituicoes[nome + ".font"] = appack.ArquivoNovo(dados_font, comprimir=True)
+            substituicoes[nome + ".ktx"] = appack.ArquivoNovo(png)
             print(f"  {nome} <- {os.path.basename(ttf)}")
     return substituicoes
+
+
+def _conferir(original: str, novo: str, substituicoes: dict[str, appack.ArquivoNovo]):
+    """Relê o pacote novo como o jogo faria antes de instalar; levanta erro se algo não bater."""
+    with appack.Pacote(original) as a, appack.Pacote(novo) as b:
+        if a.nomes() != b.nomes():
+            raise RuntimeError("lista de arquivos mudou")
+        for nome in b.nomes():
+            if nome in substituicoes:
+                dados = b.ler(nome)
+                if dados != substituicoes[nome].dados:
+                    raise RuntimeError(f"{nome}: conteúdo não confere")
+                if nome.endswith(".font"):
+                    fontex.ler(dados)
+                elif nome.endswith(".ktx"):
+                    Image.open(io.BytesIO(dados)).verify()
+            elif a.ler_bruto(nome) != b.ler_bruto(nome):
+                raise RuntimeError(f"{nome}: arquivo original alterado")
+    print("pacote conferido.")
 
 
 def cmd_info(args):
@@ -138,7 +156,7 @@ def cmd_previa(args):
         for nome, cor in (("Baskerville", (110, 110, 110)), ("Baskerville-Italic", (150, 150, 200))):
             for rotulo, font_b, ktx in (
                 ("antes", pac.ler(nome + ".font"), pac.ler(nome + ".ktx")),
-                ("depois", zlib.decompress(novas[nome + ".font"]), novas[nome + ".ktx"]),
+                ("depois", novas[nome + ".font"].dados, novas[nome + ".ktx"].dados),
             ):
                 f = fontex.ler(font_b)
                 atlas = Image.open(io.BytesIO(ktx)).convert("L")
@@ -172,6 +190,11 @@ def cmd_instalar(args):
     temporario = no_jogo + ".novo"
     print("montando o pacote...")
     appack.escrever_pacote(backup, temporario, substituicoes)
+    try:
+        _conferir(backup, temporario, substituicoes)
+    except Exception:
+        os.remove(temporario)
+        raise
     try:
         os.replace(temporario, no_jogo)
     except PermissionError:
