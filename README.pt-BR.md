@@ -15,14 +15,14 @@ O mod é dividido em módulos. Por padrão, os dois são aplicados.
 
 | Módulo | O que muda |
 |---|---|
-| `fontes` | Texto da história nos pergaminhos, opções de escolha, bandeiras do mapa e contadores (vida, ouro). Troca as fontes Baskerville normal, itálico, negrito e negrito itálico. As runas das magias continuam com o desenho original. |
-| `livro` | Descrições das magias no livro de magias. As páginas do livro são imagens com o texto já desenhado: o mod apaga a descrição, reconstrói o papel e escreve o mesmo texto com a fonte nova, mais escura e maior quando há espaço. |
+| `fonts` | Texto da história nos pergaminhos, opções de escolha, bandeiras do mapa e contadores (vida, ouro). Troca as fontes Baskerville normal, itálico, negrito e negrito itálico. As runas das magias continuam com o desenho original. |
+| `book` | Descrições das magias no livro de magias. As páginas do livro são imagens com o texto já desenhado: o mod apaga a descrição, reconstrói o papel e escreve o mesmo texto com a fonte nova, mais escura e maior quando há espaço. Páginas de papel escuro e texto claro (SSS, FOG) recebem texto quase branco. |
 
-Para aplicar só um módulo, use `--modulos`:
+Para aplicar só um módulo, use `--modules`:
 
 ```bat
-instalar.bat --modulos fontes          :: só as fontes, sem mexer no livro
-instalar.bat --modulos livro           :: só o livro
+install.bat --modules fonts           :: só as fontes, sem mexer no livro
+install.bat --modules book            :: só o livro
 ```
 
 ## Como usar
@@ -30,11 +30,11 @@ instalar.bat --modulos livro           :: só o livro
 Precisa de Windows e de [Python 3](https://www.python.org/downloads/).
 
 1. **Feche o jogo.**
-2. Dê dois cliques em **`instalar.bat`**. Ele encontra sozinho todos os Sorcery! instalados no
+2. Dê dois cliques em **`install.bat`**. Ele encontra sozinho todos os Sorcery! instalados no
    Steam e aplica o mod em cada um.
 3. Abra o jogo.
 
-**Na primeira vez**, o `instalar.bat` prepara o ambiente Python, baixa o compressor de texturas
+**Na primeira vez**, o `install.bat` prepara o ambiente Python, baixa o compressor de texturas
 `crunch` (veja abaixo) e gera as 340 páginas do livro. Isso leva **uns 8 minutos**, usando metade
 dos núcleos do processador em prioridade baixa, então dá para usar o computador enquanto isso.
 As páginas prontas ficam guardadas: as próximas instalações, inclusive nos outros jogos, levam
@@ -44,52 +44,54 @@ Se a geração for interrompida (janela fechada, computador desligado), é só r
 **continua de onde parou**. Uma página só é refeita se tiver falhado ou se algo que a afeta
 mudar (fonte, opções, o próprio jogo ou a versão do mod).
 
-Para voltar ao original: feche o jogo e dê dois cliques em **`restaurar.bat`**. Outra opção é,
+Para voltar ao original: feche o jogo e dê dois cliques em **`restore.bat`**. Outra opção é,
 no Steam, clicar com o botão direito no jogo e ir em *Propriedades → Arquivos instalados →
 Verificar integridade dos arquivos*.
 
-Se o Steam atualizar o jogo, o mod some. É só rodar o `instalar.bat` de novo.
+Se o Steam atualizar o jogo, o mod some. É só rodar o `install.bat` de novo.
 
 Os saves não são tocados pelo mod.
 
 ## Ajustes
 
-Rode pelo terminal, na pasta do projeto, passando as opções para o `instalar.bat`:
+Rode pelo terminal, na pasta do projeto, passando as opções para o `install.bat`:
 
 ```bat
-instalar.bat --tamanho 115            :: letras 15% maiores (só módulo fontes)
-instalar.bat --peso 4                 :: traço mais grosso (padrão 2; 0 = fino)
-instalar.bat --negrito                :: usa a versão negrito da fonte no texto normal e no livro
-instalar.bat --espaco 2               :: mais espaço entre as letras (% do tamanho)
-instalar.bat --familia C:\fontes\Verdana   :: outra fonte (veja abaixo)
+install.bat --size 115                :: letras 15% maiores (só módulo fonts)
+install.bat --weight 4                :: traço mais grosso (padrão 2; 0 = fino)
+install.bat --bold                    :: usa a versão negrito da fonte no texto normal e no livro
+install.bat --spacing 2               :: mais espaço entre as letras (% do tamanho)
+install.bat --family C:\fontes\Verdana :: outra fonte (veja abaixo)
 ```
 
-Para testar sem mexer no jogo, use o **`previa.bat`** com as mesmas opções. Ele cria imagens
-de "antes" e "depois" na pasta `previa/`, simulando o tamanho real na tela. Para ver só
-algumas páginas do livro, use `--livro-paginas 25,53` (número da magia em `spellBook.json`).
+Para testar sem mexer no jogo, use o **`preview.bat`** com as mesmas opções. Ele cria imagens
+de antes ("before") e depois ("after") na pasta `preview/`, simulando o tamanho real na tela. Para ver só
+algumas páginas do livro, use `--book-pages 25,53` (número da magia em `spellBook.json`).
 
 ### Usar outra fonte
 
 Crie uma pasta com quatro arquivos `.ttf` ou `.otf`, com os nomes terminando no estilo:
 `Nome-Regular.ttf`, `Nome-Italic.ttf`, `Nome-Bold.ttf`, `Nome-BoldItalic.ttf`. Depois passe a
-pasta em `--familia`. Caracteres que faltarem na fonte vêm da Segoe UI do Windows.
+pasta em `--family`. Caracteres que faltarem na fonte vêm da Segoe UI do Windows.
 
 ## Linha de comando
 
 ```bat
-.venv\Scripts\python -m sorcery_legivel jogos       :: lista os Sorcery! instalados
+.venv\Scripts\python -m sorcery_legivel games       :: lista os Sorcery! instalados
 .venv\Scripts\python -m sorcery_legivel info        :: estado atual e fontes de cada jogo
-.venv\Scripts\python -m sorcery_legivel previa      :: imagens de comparação
-.venv\Scripts\python -m sorcery_legivel instalar    :: aplica no jogo
-.venv\Scripts\python -m sorcery_legivel restaurar   :: volta o original
+.venv\Scripts\python -m sorcery_legivel preview     :: imagens de comparação
+.venv\Scripts\python -m sorcery_legivel install     :: aplica no jogo
+.venv\Scripts\python -m sorcery_legivel restore     :: volta o original
 ```
 
-Sem `--jogo`, os comandos valem para todos os Sorcery! encontrados nas bibliotecas do Steam
-(`jogos` lista quais são). Para um jogo só, passe a pasta **antes** do comando:
+Sem `--game`, os comandos valem para todos os Sorcery! encontrados nas bibliotecas do Steam
+(`games` lista quais são). Para um jogo só, passe a pasta **antes** do comando:
 
 ```bat
-.venv\Scripts\python -m sorcery_legivel --jogo "D:\SteamLibrary\steamapps\common\Sorcery! 3" instalar
+.venv\Scripts\python -m sorcery_legivel --game "D:\SteamLibrary\steamapps\common\Sorcery! 3" install
 ```
+
+Os comandos, as opções e as mensagens da ferramenta são em inglês.
 
 ## Como funciona
 
@@ -121,7 +123,7 @@ Detalhes dos formatos: [docs/formats.pt-BR.md](docs/formats.pt-BR.md).
 | `backup/<jogo>/` | `common.obb` original de cada jogo (cerca de 210 MB cada) e o estado da instalação |
 | `cache/livro/` | páginas do livro já geradas (cerca de 140 MB) |
 | `ferramentas/crunch/` | compressor crunch, baixado na primeira vez |
-| `previa/` | imagens de comparação |
+| `preview/` | imagens de comparação |
 
 ## Estrutura
 
@@ -129,8 +131,8 @@ Detalhes dos formatos: [docs/formats.pt-BR.md](docs/formats.pt-BR.md).
 sorcery_legivel/
   appack.py   leitura e escrita dos pacotes .obb
   fontex.py   leitura e escrita das fontes .font
-  gerador.py  gera atlas + .font a partir de um .ttf      (módulo fontes)
-  livro.py    reescreve as páginas do livro de magias      (módulo livro)
+  gerador.py  gera atlas + .font a partir de um .ttf      (módulo fonts)
+  livro.py    reescreve as páginas do livro de magias      (módulo book)
   previa.py   simula o texto renderizado, para comparar
   cli.py      comandos e lista de módulos
 fontes/atkinson/   Atkinson Hyperlegible (licença SIL OFL, ver OFL.txt)

@@ -108,7 +108,7 @@ def gerar(original: Fonte, atlas_original: Image.Image, ttf: str, reserva: list[
         if resultado is not None:
             return resultado
         px = int(px * 0.93)
-    raise RuntimeError("as letras não cabem no atlas")
+    raise RuntimeError("the glyphs do not fit in the atlas")
 
 
 def _tentar(original: Fonte, atlas_original: Image.Image, ttf: str, reserva: list[str],

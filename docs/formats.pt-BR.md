@@ -43,7 +43,7 @@ como é. Os `.font` e os `.json` maiores são comprimidos; imagens (`.ktx`, `.pn
 > Na primeira versão do mod, o `.font` foi gravado comprimido mas com os dois tamanhos
 > iguais. O jogo leu os bytes comprimidos como se fossem a fonte e fechou com
 > `AP_Font_Data.m:72 Check failed: 0 == memcmp(_header->magic, "fontex02", 8)`.
-> Por isso o `instalar` relê o pacote novo antes de colocar no jogo.
+> Por isso o `install` relê o pacote novo antes de colocar no jogo.
 
 Para trocar arquivos, o mod remonta o pacote na mesma ordem, arquivo por arquivo, colocando
 os novos no lugar dos antigos e reescrevendo os nomes e o índice. Sem trocas, o resultado

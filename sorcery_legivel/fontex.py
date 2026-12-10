@@ -72,11 +72,11 @@ class Fonte:
 
 def ler(dados: bytes) -> Fonte:
     if dados[:8] != ASSINATURA:
-        raise ValueError("não é um arquivo fontex02")
+        raise ValueError("not a fontex02 file")
     (g, l, k, asc, desc, gap, upem, atlas, escala, _zero) = struct.unpack_from("<HHHHhHHHfI", dados, 8)
     esperado = 32 + g * 20 + l * 12 + k * 12
     if esperado != len(dados):
-        raise ValueError(f"tamanho inesperado: {len(dados)} (esperado {esperado})")
+        raise ValueError(f"unexpected size: {len(dados)} (expected {esperado})")
     fonte = Fonte(asc, desc, gap, upem, atlas, escala)
     p = 32
     for _ in range(g):

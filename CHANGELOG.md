@@ -2,6 +2,25 @@
 
 **Languages:** English | [Português (Brasil)](CHANGELOG.pt-BR.md)
 
+## 1.2.0 (2026-12-10)
+
+The tool is now in English: commands, options, module names and messages. The old Portuguese
+names no longer work.
+
+| Before | Now |
+|---|---|
+| `instalar.bat`, `restaurar.bat`, `previa.bat` | `install.bat`, `restore.bat`, `preview.bat` |
+| `instalar`, `restaurar`, `previa`, `jogos` | `install`, `restore`, `preview`, `games` |
+| `--jogo` | `--game` |
+| `--modulos fontes,livro` | `--modules fonts,book` |
+| `--tamanho`, `--peso`, `--espaco`, `--negrito` | `--size`, `--weight`, `--spacing`, `--bold` |
+| `--familia`, `--detalhes`, `--livro-paginas` | `--family`, `--details`, `--book-pages` |
+| `previa/` folder | `preview/` folder |
+
+- The generated `common.obb` is byte for byte the same as 1.1.1: games that already have
+  1.1.1 installed do not need to reinstall. The page cache stays valid.
+- An unknown module name is rejected before anything is done.
+
 ## 1.1.1 (2026-12-10)
 
 - Spellbook: the pages of the **SSS** and **FOG** spells, which have dark paper and light

@@ -63,12 +63,12 @@ class Pacote:
         self._f = open(caminho, "rb")
         cab = self._f.read(16)
         if cab[:8] != MAGIC:
-            raise ValueError(f"{caminho} não é um pacote AP_Pack")
+            raise ValueError(f"{caminho} is not an AP_Pack package")
         self.tamanho_total, self.pos_indice = struct.unpack_from("<II", cab, 8)
         tamanho_real = os.path.getsize(caminho)
         if self.tamanho_total != tamanho_real:
-            raise ValueError(f"{caminho}: tamanho no cabeçalho ({self.tamanho_total}) "
-                             f"diferente do real ({tamanho_real})")
+            raise ValueError(f"{caminho}: size in header ({self.tamanho_total}) "
+                             f"differs from the real size ({tamanho_real})")
         self._f.seek(self.pos_indice)
         indice = self._f.read()
         brutas = [struct.unpack_from("<5I", indice, i) for i in range(0, len(indice) - 19, 20)]
@@ -83,7 +83,7 @@ class Pacote:
         self.inicio_nomes = inicio_nomes
         self.fim_dados = max(e.posicao + e.tamanho for e in self.entradas)
         if self.fim_dados > inicio_nomes:
-            raise ValueError("estrutura inesperada: dados depois da tabela de nomes")
+            raise ValueError("unexpected layout: data after the name table")
         self._por_nome = {e.nome: e for e in self.entradas}
 
     def close(self):
@@ -113,7 +113,7 @@ class Pacote:
         if e.comprimido:
             dados = zlib.decompress(dados)
             if len(dados) != e.tamanho_real:
-                raise ValueError(f"{nome}: tamanho descomprimido inesperado")
+                raise ValueError(f"{nome}: unexpected uncompressed size")
         return dados
 
 
@@ -133,7 +133,7 @@ def escrever_pacote(origem: str, destino: str, substituicoes: dict[str, ArquivoN
     with Pacote(origem) as pac:
         faltando = [n for n in substituicoes if n not in pac]
         if faltando:
-            raise KeyError(f"arquivos não existem no pacote: {faltando}")
+            raise KeyError(f"files not in the package: {faltando}")
         entradas = [Entrada(e.nome, e.posicao, e.tamanho, e.tamanho_real) for e in pac.entradas]
         with open(destino, "wb") as out:
             out.write(b"\0" * 16)  # cabeçalho, preenchido no fim

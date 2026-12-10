@@ -43,7 +43,7 @@ the larger `.json` files are compressed; images (`.ktx`, `.png`) are not.
 > In the mod's first version, `.font` was written compressed but with both sizes equal. The
 > game read the compressed bytes as if they were the font and crashed with
 > `AP_Font_Data.m:72 Check failed: 0 == memcmp(_header->magic, "fontex02", 8)`.
-> That is why `instalar` reads the new package back before putting it in the game.
+> That is why `install` reads the new package back before putting it in the game.
 
 To replace files, the mod rebuilds the package in the same order, file by file, putting the
 new files in place of the old ones and rewriting the names and the index. With no

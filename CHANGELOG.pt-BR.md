@@ -2,6 +2,25 @@
 
 **Idiomas:** [English](CHANGELOG.md) | Português (Brasil)
 
+## 1.2.0 (2026-12-10)
+
+A ferramenta agora é em inglês: comandos, opções, nomes dos módulos e mensagens. Os nomes
+antigos em português deixam de funcionar.
+
+| Antes | Agora |
+|---|---|
+| `instalar.bat`, `restaurar.bat`, `previa.bat` | `install.bat`, `restore.bat`, `preview.bat` |
+| `instalar`, `restaurar`, `previa`, `jogos` | `install`, `restore`, `preview`, `games` |
+| `--jogo` | `--game` |
+| `--modulos fontes,livro` | `--modules fonts,book` |
+| `--tamanho`, `--peso`, `--espaco`, `--negrito` | `--size`, `--weight`, `--spacing`, `--bold` |
+| `--familia`, `--detalhes`, `--livro-paginas` | `--family`, `--details`, `--book-pages` |
+| pasta `previa/` | pasta `preview/` |
+
+- O `common.obb` gerado é idêntico byte a byte ao da 1.1.1: quem já instalou a 1.1.1 não
+  precisa reinstalar. O cache de páginas continua valendo.
+- Um nome de módulo desconhecido é recusado antes de fazer qualquer coisa.
+
 ## 1.1.1 (2026-12-10)
 
 - Livro de magias: as páginas das magias **SSS** e **FOG**, que são escuras com texto claro,

@@ -66,7 +66,7 @@ CRUNCH_SHA256 = "2d64b7e089cc4e73ff1b3f14e14ef7211a1e22918dbe614205cb93c131fe9d4
 def garantir_crunch(mostrar=print) -> str:
     """Baixa o compressor crunch na primeira vez e confere a assinatura SHA-256."""
     if not os.path.exists(CRUNCH):
-        mostrar("   baixando o compressor crunch (só na primeira vez)...")
+        mostrar("   downloading the crunch compressor (first time only)...")
         os.makedirs(os.path.dirname(CRUNCH), exist_ok=True)
         with urllib.request.urlopen(CRUNCH_URL, timeout=60) as r:
             dados = r.read()
@@ -76,7 +76,7 @@ def garantir_crunch(mostrar=print) -> str:
     with open(CRUNCH, "rb") as f:
         sha = hashlib.sha256(f.read()).hexdigest()
     if sha != CRUNCH_SHA256:
-        raise SystemExit(f"o arquivo {CRUNCH} não confere (SHA-256 {sha[:12]}…); apague e rode de novo")
+        raise SystemExit(f"{CRUNCH} does not match the expected file (SHA-256 {sha[:12]}…); delete it and run again")
     return CRUNCH
 
 
@@ -91,7 +91,7 @@ def comprimir_crunch(img: Image.Image) -> bytes:
                            capture_output=True, text=True,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | BELOW_NORMAL_PRIORITY_CLASS)
         if r.returncode != 0 or not os.path.exists(saida):
-            raise RuntimeError(f"crunch falhou: {r.stdout[-300:]} {r.stderr[-300:]}")
+            raise RuntimeError(f"crunch failed: {r.stdout[-300:]} {r.stderr[-300:]}")
         with open(saida, "rb") as f:
             return f.read()
 
@@ -115,7 +115,7 @@ def decodificar(dados: bytes) -> Image.Image:
     elif formato == 2:
         px = texture2ddecoder.decode_bc3(bruto, largura, altura)
     else:
-        raise ValueError(f"formato Crunch {formato} não suportado")
+        raise ValueError(f"unsupported Crunch format {formato}")
     return Image.frombytes("RGBA", (largura, altura), px, "raw", "BGRA").convert("RGB")
 
 
@@ -235,23 +235,23 @@ def processar_pagina(nome: str, dados: bytes, texto: str, op: OpcoesLivro,
     """Devolve (nome, imagem nova [CRN ou PNG] ou None se pulada, mensagem)."""
     img = decodificar(dados)
     if img.size != (1024, 2048):
-        return nome, None, f"tamanho inesperado {img.size}"
+        return nome, None, f"unexpected size {img.size}"
     p = achar_paragrafo(img)
     if p is None:
-        return nome, None, "parágrafo não encontrado"
+        return nome, None, "paragraph not found"
     x0, y0, x1, y1 = p.caixa
     if not (1 <= p.linhas <= 10) or x1 - x0 < 450 or y1 < 1780:
-        return nome, None, f"detecção duvidosa ({p.linhas} linhas, caixa {p.caixa})"
+        return nome, None, f"unreliable detection ({p.linhas} lines, box {p.caixa})"
     nova = apagar(img, p)
     px = escrever(nova, p, texto, op)
     if formato == "png":  # só para a prévia
         buf = io.BytesIO()
         nova.save(buf, "PNG")
-        return nome, buf.getvalue(), f"{p.linhas} linhas -> fonte {px}px"
+        return nome, buf.getvalue(), f"{p.linhas} lines -> {px}px text"
     crn = comprimir_crunch(nova)
     if crn[:2] != b"Hx" or struct.unpack_from(">HH", crn, 12) != (1024, 2048) or crn[18] != 2:
-        return nome, None, "crunch gerou um arquivo inesperado"
-    return nome, crn, f"{p.linhas} linhas -> fonte {px}px"
+        return nome, None, "crunch produced an unexpected file"
+    return nome, crn, f"{p.linhas} lines -> {px}px text"
 
 
 def textos_das_paginas(spellbook_json: bytes) -> dict[int, str]:
@@ -349,13 +349,13 @@ def gerar(pacote, op: OpcoesLivro, so: set[int] | None = None, mostrar=print,
 
     total = len(lista)
     if novas:
-        mostrar(f"   livro de magias: {len(novas)} de {total} páginas já prontas (cache)")
+        mostrar(f"   spellbook: {len(novas)} of {total} pages already done (cache)")
     if not tarefas:
         return novas
 
     nucleos = nucleos or max(1, (os.cpu_count() or 2) // 2)
-    mostrar(f"   livro de magias: gerando {len(tarefas)} páginas com {nucleos} núcleos "
-            f"(pode interromper: continua de onde parou)")
+    mostrar(f"   spellbook: generating {len(tarefas)} pages on {nucleos} cores "
+            f"(safe to interrupt: the next run continues where it stopped)")
     _baixar_prioridade()
     feitas, erros = 0, []
     ex = ProcessPoolExecutor(max_workers=nucleos)
@@ -375,15 +375,15 @@ def gerar(pacote, op: OpcoesLivro, so: set[int] | None = None, mostrar=print,
             else:
                 novas[nome] = img
             if feitas % 10 == 0 or feitas == len(tarefas):
-                mostrar(f"   livro de magias: {feitas}/{len(tarefas)} páginas geradas")
+                mostrar(f"   spellbook: {feitas}/{len(tarefas)} pages generated")
     except (KeyboardInterrupt, BrokenProcessPool):
         ex.shutdown(wait=False, cancel_futures=True)
-        raise SystemExit("geração interrompida. As páginas prontas ficaram guardadas: "
-                         "rode de novo para continuar de onde parou.")
+        raise SystemExit("generation interrupted. Finished pages were kept: "
+                         "run again to continue where it stopped.")
     ex.shutdown()
     for p in puladas:
-        mostrar(f"   mantida original: {p}")
+        mostrar(f"   kept original: {p}")
     if erros:
-        raise SystemExit(f"{len(erros)} páginas falharam (ex.: {erros[0][:200]}). Nada foi instalado; "
-                         "rode de novo: só as que faltam serão geradas.")
+        raise SystemExit(f"{len(erros)} pages failed (e.g. {erros[0][:200]}). Nothing was installed; "
+                         "run again: only the missing pages will be generated.")
     return novas
