@@ -168,16 +168,21 @@ no `.img`.
 Como o mod reescreve a descrição (`sorcery_legivel/livro.py`):
 
 1. Decodifica a página (`texture2ddecoder`).
-2. Marca como tinta os pixels bem mais escuros que o papel em volta (mediana 41×41).
-3. Sobe a partir da moldura de baixo juntando as linhas de texto, até um título em vermelho
+2. Vê se a página é clara (quase todas) ou escura (SSS e FOG, com texto claro) pela
+   luminosidade mediana do papel na área do texto.
+3. Marca como tinta os pixels bem mais escuros que o papel em volta (mediana 41×41), ou bem
+   mais claros, se a página for escura.
+4. Sobe a partir da moldura de baixo juntando as linhas de texto, até um título em vermelho
    ("Requires…", "STAMINA") ou um espaço vertical maior que 45 px.
-4. Apaga o parágrafo com inpainting (OpenCV, Telea) e escreve a descrição de
-   `spellBook.json`, mantendo a última linha no mesmo lugar e usando o espaço livre acima.
-5. Comprime com o crunch (`-DXT5 -quality 128`): o arquivo fica do tamanho do original
+5. Apaga o parágrafo com inpainting (OpenCV, Telea) e escreve a descrição de
+   `spellBook.json` (quase preta, ou quase branca na página escura), mantendo a última linha
+   no mesmo lugar. O texto pode subir no espaço livre acima, até 30 px antes do primeiro
+   título colorido e no máximo 220 px.
+6. Comprime com o crunch (`-DXT5 -quality 128`): o arquivo fica do tamanho do original
    (cerca de 410 KB). Em PNG seriam 1,6 MB por página.
 
-Páginas não reconhecidas ficam como estão: **SSS** (descrição de uma linha só) e **FOG**
-(página escura com texto claro, ao contrário das outras).
+Se a detecção não parecer confiável numa página, ela fica como está. Na versão atual, todas
+as 340 páginas são reconhecidas.
 
 ## O que ainda não se sabe
 

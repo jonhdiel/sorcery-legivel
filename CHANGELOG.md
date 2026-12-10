@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.1.1 (2026-12-10)
+
+- Livro de magias: as páginas das magias **SSS** e **FOG**, que são escuras com texto claro,
+  agora também são reescritas (texto quase branco). Todas as 340 páginas são reconhecidas.
+- O texto novo não sobe mais por cima de títulos coloridos, mesmo vermelho escuro em página
+  escura, e sobe no máximo 220 px.
+- As outras 332 páginas saem idênticas às da 1.1.0, então o cache continua valendo.
+
 ## 1.1.0 (2026-12-10)
 
 Testado no Sorcery! (partes 1 e 2). *Sorcery! 3* e *Sorcery! 4* usam o mesmo `common.obb`,
@@ -28,7 +36,7 @@ idêntico byte a byte, e recebem exatamente o mesmo arquivo modificado.
 
 ### Problemas conhecidos
 
-- As páginas das magias **SSS** e **FOG** continuam com o texto original.
+- As páginas das magias **SSS** e **FOG** continuam com o texto original (corrigido na 1.1.1).
 - A cor do texto da história e das opções vem do código do jogo e não muda.
 - O ajuste fino entre pares de letras (kerning) da fonte nova ainda não é aproveitado.
 

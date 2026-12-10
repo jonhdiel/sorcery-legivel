@@ -44,5 +44,34 @@ class TestPaginas(unittest.TestCase):
         self.assertTrue(all(d.textlength(l, font=fonte) <= 300 for l in linhas if " " in l))
 
 
+def _pagina(fundo, cor_texto, cor_titulo, linhas=3):
+    """Página sintética 1024x2048: título colorido e um parágrafo no pé da página."""
+    img = Image.new("RGB", (1024, 2048), fundo)
+    d = ImageDraw.Draw(img)
+    f = ImageFont.truetype(FONTE, 34)
+    d.text((140, 1600), "Requires a Serpent Ring", font=ImageFont.truetype(FONTE, 44), fill=cor_titulo)
+    for i in range(linhas):
+        d.text((140, 1850 - (linhas - 1 - i) * 61), "This spell enables the caster to force information",
+               font=f, fill=cor_texto, anchor="ls")
+    return img
+
+
+class TestDeteccao(unittest.TestCase):
+    def _conferir(self, img, escura):
+        p = livro.achar_paragrafo(img)
+        self.assertIsNotNone(p)
+        self.assertEqual(p.escura, escura)
+        self.assertEqual(p.linhas, 3)
+        # o texto novo não pode subir até o título (que termina por volta de y=1615)
+        self.assertGreaterEqual(p.caixa[1] - p.espaco_acima, 1615)
+
+    def test_pagina_clara(self):
+        self._conferir(_pagina((235, 228, 210), (60, 50, 45), (150, 20, 20)), escura=False)
+
+    def test_pagina_escura_titulo_vermelho_escuro(self):
+        # como a SSS: fundo quase preto, texto claro, título vermelho escuro
+        self._conferir(_pagina((25, 25, 28), (200, 200, 195), (110, 25, 25)), escura=True)
+
+
 if __name__ == "__main__":
     unittest.main()

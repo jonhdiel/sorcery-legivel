@@ -46,7 +46,12 @@ Y_MIN, Y_MAX = 1250, 1880
 LIMIAR_TINTA = 45        # quão mais escuro que o papel em volta conta como tinta
 MIN_TINTA_LINHA = 40     # pixels de tinta para a linha (de pixels) contar como texto
 ESPACO_FIM = 45          # espaço vertical que separa o parágrafo do que vem acima
-COR_TEXTO = (30, 24, 20)
+COR_TEXTO = (30, 24, 20)          # texto em página clara (quase todas)
+COR_TEXTO_CLARO = (245, 241, 232)  # texto em página escura (SSS, FOG)
+SAT_TITULO = 120                   # cor forte (títulos vermelhos), para limitar o texto novo
+SAT_TITULO_ESCURA = 50             # idem em página escura (vermelho escuro sobre preto)
+MAX_SUBIR = 220                    # o texto novo sobe no máximo isso acima do original (px)
+LUM_PAGINA_ESCURA = 110            # papel mais escuro que isso: página escura com texto claro
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PASTA_CACHE = os.path.join(RAIZ, "cache", "livro")
@@ -140,13 +145,16 @@ class Paragrafo:
     linhas: int
     espaco_acima: int   # quanto o texto novo pode subir sem encostar no que vem acima
     tinta: np.ndarray
+    escura: bool = False  # página escura com texto claro
 
 
 def achar_paragrafo(img: Image.Image) -> Paragrafo | None:
     a = np.asarray(img).astype(np.int16)
     lum = a.mean(axis=2)
     fundo = cv2.medianBlur(lum.astype(np.uint8), 41).astype(np.int16)
-    tinta = (fundo - lum) > LIMIAR_TINTA
+    # A maioria das páginas é papel claro com texto escuro; algumas (SSS, FOG) são o contrário.
+    escura = float(np.median(fundo[Y_MIN:Y_MAX, X_ESQ:X_DIR])) < LUM_PAGINA_ESCURA
+    tinta = ((lum - fundo) if escura else (fundo - lum)) > LIMIAR_TINTA
     sat = a.max(axis=2) - a.min(axis=2)
     faixas = _faixas(tinta)
     par: list[tuple[int, int]] = []
@@ -165,7 +173,17 @@ def achar_paragrafo(img: Image.Image) -> Paragrafo | None:
     cols = np.nonzero(tinta[topo:base, X_ESQ:X_DIR].any(axis=0))[0]
     caixa = (X_ESQ + int(cols.min()), topo, X_ESQ + int(cols.max()), base)
     limite_topo = (acima[1] + 30) if acima else Y_MIN
-    return Paragrafo(caixa, len(par), max(0, topo - limite_topo), tinta)
+    # O texto novo pode subir até a primeira linha acima com cor forte: títulos coloridos como
+    # "Requires…" nem sempre contam como tinta (ex.: vermelho em página escura).
+    # Em página escura, até um vermelho escuro (saturação menor) já é título.
+    marca = (sat > (SAT_TITULO_ESCURA if escura else SAT_TITULO))[:, X_ESQ:X_DIR].sum(axis=1) > MIN_TINTA_LINHA
+    y = topo - 1
+    while y > limite_topo and not marca[y]:
+        y -= 1
+    if y > limite_topo:  # achou um título colorido antes do limite anterior
+        limite_topo = y + 30
+    espaco = min(max(0, topo - limite_topo), MAX_SUBIR)
+    return Paragrafo(caixa, len(par), espaco, tinta, escura)
 
 
 def apagar(img: Image.Image, p: Paragrafo) -> Image.Image:
@@ -206,8 +224,9 @@ def escrever(img: Image.Image, p: Paragrafo, texto: str, op: OpcoesLivro) -> int
             break
     base_y = y1 - (len(linhas) - 1) * passo  # última linha no mesmo lugar do original
     for i, linha in enumerate(linhas):
-        d.text((x0 + op.peso, base_y + i * passo), linha, font=fonte, fill=COR_TEXTO, anchor="ls",
-               stroke_width=op.peso, stroke_fill=COR_TEXTO)
+        cor = COR_TEXTO_CLARO if p.escura else COR_TEXTO
+        d.text((x0 + op.peso, base_y + i * passo), linha, font=fonte, fill=cor, anchor="ls",
+               stroke_width=op.peso, stroke_fill=cor)
     return px
 
 

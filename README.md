@@ -33,7 +33,7 @@ Precisa de Windows e de [Python 3](https://www.python.org/downloads/).
 3. Abra o jogo.
 
 **Na primeira vez**, o `instalar.bat` prepara o ambiente Python, baixa o compressor de texturas
-`crunch` (veja abaixo) e gera as 332 páginas do livro. Isso leva **uns 8 minutos**, usando metade
+`crunch` (veja abaixo) e gera as 340 páginas do livro. Isso leva **uns 8 minutos**, usando metade
 dos núcleos do processador em prioridade baixa, então dá para usar o computador enquanto isso.
 As páginas prontas ficam guardadas: as próximas instalações, inclusive nos outros jogos, levam
 segundos.
