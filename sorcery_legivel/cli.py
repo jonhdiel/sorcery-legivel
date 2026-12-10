@@ -4,6 +4,10 @@
     python -m sorcery_legivel instalar   # aplica no jogo (faz backup antes)
     python -m sorcery_legivel restaurar  # volta os arquivos originais
     python -m sorcery_legivel info       # mostra o estado
+    python -m sorcery_legivel jogos      # lista os Sorcery! instalados
+
+Sem --jogo, os comandos valem para todos os Sorcery! encontrados no Steam
+(a prévia usa o primeiro).
 """
 
 from __future__ import annotations
@@ -14,6 +18,8 @@ import hashlib
 import io
 import json
 import os
+import re
+import shutil
 import sys
 
 from PIL import Image
@@ -21,10 +27,12 @@ from PIL import Image
 from . import appack, fontex, gerador, previa
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-JOGO_PADRAO = r"C:\Program Files (x86)\Steam\steamapps\common\Sorcery!"
+STEAM_PADRAO = r"C:\Program Files (x86)\Steam"
 PACOTE = "common.obb"
-PASTA_BACKUP = os.path.join(RAIZ, "backup")
-ARQ_ESTADO = os.path.join(PASTA_BACKUP, "estado.json")
+PASTA_BACKUPS = os.path.join(RAIZ, "backup")
+
+# jogos já testados com o mod (nome da pasta no Steam)
+JOGOS_TESTADOS = {"Sorcery!"}
 
 # fonte do jogo -> estilo na família nova
 FONTES_ALVO = {
@@ -50,17 +58,82 @@ def _sha256(caminho: str) -> str:
     return h.hexdigest()
 
 
-def _estado() -> dict:
-    if os.path.exists(ARQ_ESTADO):
-        with open(ARQ_ESTADO, encoding="utf-8") as f:
-            return json.load(f)
-    return {}
+def _bibliotecas_steam() -> list[str]:
+    """Pastas steamapps de todas as bibliotecas do Steam."""
+    vdf = os.path.join(STEAM_PADRAO, "steamapps", "libraryfolders.vdf")
+    pastas = [os.path.join(STEAM_PADRAO, "steamapps")]
+    if os.path.exists(vdf):
+        with open(vdf, encoding="utf-8", errors="replace") as f:
+            for caminho in re.findall(r'"path"\s+"([^"]+)"', f.read()):
+                pastas.append(os.path.join(caminho.replace("\\\\", "\\"), "steamapps"))
+    vistos, unicos = set(), []
+    for p in pastas:
+        chave = os.path.normcase(os.path.normpath(p))
+        if chave not in vistos and os.path.isdir(p):
+            vistos.add(chave)
+            unicos.append(p)
+    return unicos
 
 
-def _salvar_estado(estado: dict):
-    os.makedirs(PASTA_BACKUP, exist_ok=True)
-    with open(ARQ_ESTADO, "w", encoding="utf-8") as f:
-        json.dump(estado, f, indent=2)
+def jogos_instalados() -> list[str]:
+    """Pastas dos jogos Sorcery! instalados (as que têm common.obb)."""
+    jogos = []
+    for biblioteca in _bibliotecas_steam():
+        for pasta in sorted(glob.glob(os.path.join(biblioteca, "common", "Sorcery*"))):
+            if os.path.exists(os.path.join(pasta, PACOTE)):
+                jogos.append(pasta)
+    return jogos
+
+
+class Jogo:
+    """Um jogo instalado e seus arquivos de backup/estado neste projeto."""
+
+    def __init__(self, pasta: str):
+        self.pasta = os.path.normpath(pasta)
+        self.nome = os.path.basename(self.pasta)
+        self.no_jogo = os.path.join(self.pasta, PACOTE)
+        self.pasta_backup = os.path.join(PASTA_BACKUPS, self.nome)
+        self.backup = os.path.join(self.pasta_backup, PACOTE)
+        self.arq_estado = os.path.join(self.pasta_backup, "estado.json")
+
+    @property
+    def testado(self) -> bool:
+        return self.nome in JOGOS_TESTADOS
+
+    def estado(self) -> dict:
+        if os.path.exists(self.arq_estado):
+            with open(self.arq_estado, encoding="utf-8") as f:
+                return json.load(f)
+        return {}
+
+    def salvar_estado(self, estado: dict):
+        os.makedirs(self.pasta_backup, exist_ok=True)
+        with open(self.arq_estado, "w", encoding="utf-8") as f:
+            json.dump(estado, f, indent=2)
+
+
+def _migrar_backup_antigo():
+    """A versão 1.0 guardava um único backup direto em backup/; era sempre do Sorcery! 1."""
+    antigo = os.path.join(PASTA_BACKUPS, "estado.json")
+    if not os.path.exists(antigo):
+        return
+    destino = os.path.join(PASTA_BACKUPS, "Sorcery!")
+    if os.path.exists(destino):
+        return
+    os.makedirs(destino)
+    for nome in ("estado.json", PACOTE):
+        if os.path.exists(os.path.join(PASTA_BACKUPS, nome)):
+            shutil.move(os.path.join(PASTA_BACKUPS, nome), os.path.join(destino, nome))
+    print(f"backup antigo movido para {destino}")
+
+
+def _escolher_jogos(args) -> list[Jogo]:
+    if args.jogo:
+        return [Jogo(args.jogo)]
+    pastas = jogos_instalados()
+    if not pastas:
+        raise SystemExit("não achei nenhum Sorcery! instalado no Steam; use --jogo para indicar a pasta")
+    return [Jogo(p) for p in pastas]
 
 
 def _arquivo_familia(pasta: str, estilo: str) -> str:
@@ -80,21 +153,22 @@ def _opcoes(args) -> gerador.Opcoes:
     return gerador.Opcoes(tamanho=args.tamanho / 100, peso=args.peso, espaco_extra=args.espaco / 100)
 
 
-def _origem_pacote(args) -> str:
+def _origem_pacote(jogo: Jogo) -> str:
     """Caminho de um common.obb original (o backup, se o jogo já estiver modificado)."""
-    no_jogo = os.path.join(args.jogo, PACOTE)
-    backup = os.path.join(PASTA_BACKUP, PACOTE)
-    est = _estado()
-    if est.get("instalado_sha256") and os.path.exists(no_jogo) and _sha256(no_jogo) == est["instalado_sha256"]:
-        return backup
-    return no_jogo
+    est = jogo.estado()
+    if est.get("instalado_sha256") and _sha256(jogo.no_jogo) == est["instalado_sha256"]:
+        return jogo.backup
+    return jogo.no_jogo
 
 
-def _gerar_tudo(origem: str, args) -> dict[str, bytes]:
+def _gerar_tudo(origem: str, args) -> dict[str, appack.ArquivoNovo]:
     trocar = {"Regular": "Bold", "Italic": "BoldItalic"} if args.negrito else {}
     substituicoes = {}
     with appack.Pacote(origem) as pac:
         for nome, estilo in FONTES_ALVO.items():
+            if nome + ".font" not in pac or nome + ".ktx" not in pac:
+                print(f"  {nome}: não existe neste jogo, pulando")
+                continue
             estilo = trocar.get(estilo, estilo)
             original = fontex.ler(pac.ler(nome + ".font"))
             atlas = Image.open(io.BytesIO(pac.ler(nome + ".ktx"))).convert("L")
@@ -105,6 +179,8 @@ def _gerar_tudo(origem: str, args) -> dict[str, bytes]:
             substituicoes[nome + ".font"] = appack.ArquivoNovo(dados_font, comprimir=True)
             substituicoes[nome + ".ktx"] = appack.ArquivoNovo(png)
             print(f"  {nome} <- {os.path.basename(ttf)}")
+    if not substituicoes:
+        raise SystemExit("nenhuma das fontes conhecidas existe neste jogo")
     return substituicoes
 
 
@@ -124,36 +200,54 @@ def _conferir(original: str, novo: str, substituicoes: dict[str, appack.ArquivoN
                     Image.open(io.BytesIO(dados)).verify()
             elif a.ler_bruto(nome) != b.ler_bruto(nome):
                 raise RuntimeError(f"{nome}: arquivo original alterado")
-    print("pacote conferido.")
+    print("  pacote conferido.")
+
+
+def _cabecalho(jogo: Jogo):
+    aviso = "" if jogo.testado else "  [ainda não testado com o mod]"
+    print(f"== {jogo.nome}{aviso}\n   {jogo.pasta}")
+
+
+def cmd_jogos(args):
+    pastas = jogos_instalados()
+    if not pastas:
+        print("nenhum Sorcery! encontrado nas bibliotecas do Steam")
+    for p in pastas:
+        _cabecalho(Jogo(p))
 
 
 def cmd_info(args):
-    no_jogo = os.path.join(args.jogo, PACOTE)
-    print("jogo:", args.jogo)
-    if not os.path.exists(no_jogo):
-        print("  common.obb não encontrado")
-        return
-    est = _estado()
-    sha = _sha256(no_jogo)
-    if sha == est.get("instalado_sha256"):
-        print("  estado: MOD INSTALADO", est.get("config"))
-    elif sha == est.get("original_sha256"):
-        print("  estado: original (com backup)")
-    else:
-        print("  estado: original (sem backup ainda)")
-    with appack.Pacote(no_jogo) as pac:
-        for n in sorted(x for x in pac.nomes() if x.endswith(".font")):
-            f = fontex.ler(pac.ler(n))
-            print(f"  {n:30} {len(f.glifos)} letras, {len(f.kerning)} pares de kerning")
+    for jogo in _escolher_jogos(args):
+        _cabecalho(jogo)
+        if not os.path.exists(jogo.no_jogo):
+            print("   common.obb não encontrado")
+            continue
+        est = jogo.estado()
+        sha = _sha256(jogo.no_jogo)
+        if sha == est.get("instalado_sha256"):
+            print("   estado: MOD INSTALADO", est.get("config"))
+        elif sha == est.get("original_sha256"):
+            print("   estado: original (com backup)")
+        else:
+            print("   estado: original (sem backup ainda)")
+        with appack.Pacote(jogo.no_jogo) as pac:
+            for n in sorted(x for x in pac.nomes() if x.endswith(".font")):
+                f = fontex.ler(pac.ler(n))
+                alvo = " <- trocada pelo mod" if n[:-5] in FONTES_ALVO else ""
+                print(f"   {n:30} {len(f.glifos)} letras, {len(f.kerning)} pares de kerning{alvo}")
 
 
 def cmd_previa(args):
-    origem = _origem_pacote(args)
+    jogo = _escolher_jogos(args)[0]
+    _cabecalho(jogo)
+    origem = _origem_pacote(jogo)
     pasta = os.path.join(RAIZ, "previa")
     os.makedirs(pasta, exist_ok=True)
     novas = _gerar_tudo(origem, args)
     with appack.Pacote(origem) as pac:
         for nome, cor in (("Baskerville", (110, 110, 110)), ("Baskerville-Italic", (150, 150, 200))):
+            if nome + ".font" not in novas:
+                continue
             for rotulo, font_b, ktx in (
                 ("antes", pac.ler(nome + ".font"), pac.ler(nome + ".ktx")),
                 ("depois", novas[nome + ".font"].dados, novas[nome + ".ktx"].dados),
@@ -168,66 +262,79 @@ def cmd_previa(args):
                 print("  ", destino)
 
 
-def cmd_instalar(args):
-    no_jogo = os.path.join(args.jogo, PACOTE)
-    if not os.path.exists(no_jogo):
-        raise SystemExit(f"não achei {no_jogo}; use --jogo para indicar a pasta do jogo")
-    os.makedirs(PASTA_BACKUP, exist_ok=True)
-    backup = os.path.join(PASTA_BACKUP, PACOTE)
-    est = _estado()
-    sha_atual = _sha256(no_jogo)
+def _instalar(jogo: Jogo, args):
+    _cabecalho(jogo)
+    if not os.path.exists(jogo.no_jogo):
+        raise SystemExit(f"não achei {jogo.no_jogo}; use --jogo para indicar a pasta do jogo")
+    est = jogo.estado()
+    sha_atual = _sha256(jogo.no_jogo)
     if sha_atual != est.get("instalado_sha256"):
         # o arquivo do jogo é original (primeira vez, ou o Steam atualizou/restaurou): guarda backup
-        print("fazendo backup do original...")
-        appack.copiar(no_jogo, backup)
+        print("   fazendo backup do original...")
+        os.makedirs(jogo.pasta_backup, exist_ok=True)
+        appack.copiar(jogo.no_jogo, jogo.backup)
         est = {"original_sha256": sha_atual}
-        _salvar_estado(est)
-    elif not os.path.exists(backup):
+        jogo.salvar_estado(est)
+    elif not os.path.exists(jogo.backup):
         raise SystemExit("o jogo está modificado e o backup sumiu; use 'Verificar integridade' no Steam")
 
-    print("gerando fontes...")
-    substituicoes = _gerar_tudo(backup, args)
-    temporario = no_jogo + ".novo"
-    print("montando o pacote...")
-    appack.escrever_pacote(backup, temporario, substituicoes)
+    print("   gerando fontes...")
+    substituicoes = _gerar_tudo(jogo.backup, args)
+    temporario = jogo.no_jogo + ".novo"
+    print("   montando o pacote...")
+    appack.escrever_pacote(jogo.backup, temporario, substituicoes)
     try:
-        _conferir(backup, temporario, substituicoes)
+        _conferir(jogo.backup, temporario, substituicoes)
     except Exception:
         os.remove(temporario)
         raise
     try:
-        os.replace(temporario, no_jogo)
+        os.replace(temporario, jogo.no_jogo)
     except PermissionError:
         os.remove(temporario)
         raise SystemExit("não consegui substituir o arquivo: feche o jogo e tente de novo")
-    est["instalado_sha256"] = _sha256(no_jogo)
+    est["instalado_sha256"] = _sha256(jogo.no_jogo)
     est["config"] = {"familia": os.path.basename(os.path.normpath(args.familia)), "tamanho": args.tamanho,
                      "peso": args.peso, "espaco": args.espaco, "negrito": args.negrito}
-    _salvar_estado(est)
-    print("pronto! abra o jogo.")
+    jogo.salvar_estado(est)
+    print("   pronto!")
 
 
-def cmd_restaurar(args):
-    no_jogo = os.path.join(args.jogo, PACOTE)
-    backup = os.path.join(PASTA_BACKUP, PACOTE)
-    est = _estado()
-    if not os.path.exists(backup):
-        raise SystemExit("não há backup; se precisar, use 'Verificar integridade dos arquivos' no Steam")
-    if _sha256(backup) != est.get("original_sha256"):
+def cmd_instalar(args):
+    for jogo in _escolher_jogos(args):
+        _instalar(jogo, args)
+    print("tudo instalado. pode abrir o jogo.")
+
+
+def _restaurar(jogo: Jogo):
+    _cabecalho(jogo)
+    est = jogo.estado()
+    if not os.path.exists(jogo.backup):
+        print("   sem backup (o mod nunca foi instalado aqui); nada a fazer")
+        return
+    if os.path.exists(jogo.no_jogo) and _sha256(jogo.no_jogo) == est.get("original_sha256"):
+        print("   já está original")
+        return
+    if _sha256(jogo.backup) != est.get("original_sha256"):
         raise SystemExit("o backup não confere com o original registrado; use 'Verificar integridade' no Steam")
     try:
-        appack.copiar(backup, no_jogo)
+        appack.copiar(jogo.backup, jogo.no_jogo)
     except PermissionError:
         raise SystemExit("não consegui substituir o arquivo: feche o jogo e tente de novo")
     est.pop("instalado_sha256", None)
     est.pop("config", None)
-    _salvar_estado(est)
-    print("arquivos originais restaurados.")
+    jogo.salvar_estado(est)
+    print("   arquivos originais restaurados.")
+
+
+def cmd_restaurar(args):
+    for jogo in _escolher_jogos(args):
+        _restaurar(jogo)
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="sorcery_legivel", description="Troca as fontes do Sorcery! por fontes mais legíveis.")
-    p.add_argument("--jogo", default=JOGO_PADRAO, help="pasta do jogo")
+    p.add_argument("--jogo", help="pasta de um jogo (padrão: todos os Sorcery! instalados no Steam)")
     sub = p.add_subparsers(dest="comando", required=True)
 
     def opcoes_fonte(sp):
@@ -239,6 +346,7 @@ def main(argv=None):
         sp.add_argument("--negrito", action="store_true", help="usar a versão negrito no texto normal")
         sp.add_argument("--detalhes", action="store_true", help="mostrar mais informações")
 
+    sub.add_parser("jogos", help="lista os Sorcery! encontrados").set_defaults(func=cmd_jogos)
     sub.add_parser("info").set_defaults(func=cmd_info)
     sp = sub.add_parser("previa"); opcoes_fonte(sp)
     sp.add_argument("--px", type=float, default=22, help="tamanho simulado na tela (pixels por em)")
@@ -249,6 +357,7 @@ def main(argv=None):
     args = p.parse_args(argv)
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         sys.stdout.reconfigure(encoding="utf-8")
+    _migrar_backup_antigo()
     args.func(args)
 
 

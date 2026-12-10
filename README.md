@@ -1,6 +1,7 @@
 # Sorcery! Legível
 
-Mod de acessibilidade para **Sorcery!** (inkle, versão do Steam, partes 1 e 2). Troca as fontes finas do
+Mod de acessibilidade para **Sorcery!** (inkle, versão do Steam): *Sorcery!* (partes 1 e 2),
+*Sorcery! 3* e *Sorcery! 4*. Troca as fontes finas do
 jogo (Baskerville) por uma fonte feita para baixa visão, a
 [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/), com traço mais grosso e
 tamanho ajustável.
@@ -18,8 +19,9 @@ jogo, como as runas das magias, são mantidos do original.
 Precisa de Windows e de [Python 3](https://www.python.org/downloads/).
 
 1. **Feche o jogo.**
-2. Dê dois cliques em **`instalar.bat`**. Na primeira vez, ele prepara o ambiente (leva um
-   minuto) e faz um backup do arquivo original do jogo.
+2. Dê dois cliques em **`instalar.bat`**. Ele encontra sozinho todos os Sorcery! instalados no
+   Steam e aplica o mod em cada um. Na primeira vez, ele prepara o ambiente (leva um minuto) e
+   faz um backup do arquivo original de cada jogo.
 3. Abra o jogo.
 
 Para voltar ao original: feche o jogo e dê dois cliques em **`restaurar.bat`**. Outra opção é,
@@ -52,14 +54,19 @@ pasta em `--familia`. Caracteres que faltarem na fonte vêm da Segoe UI do Windo
 ## Linha de comando
 
 ```bat
-.venv\Scripts\python -m sorcery_legivel info        :: estado atual e fontes do jogo
+.venv\Scripts\python -m sorcery_legivel jogos       :: lista os Sorcery! instalados
+.venv\Scripts\python -m sorcery_legivel info        :: estado atual e fontes de cada jogo
 .venv\Scripts\python -m sorcery_legivel previa      :: imagens de comparação
 .venv\Scripts\python -m sorcery_legivel instalar    :: aplica no jogo
 .venv\Scripts\python -m sorcery_legivel restaurar   :: volta o original
 ```
 
-Se o jogo estiver em outra pasta, passe `--jogo "D:\SteamLibrary\steamapps\common\Sorcery!"`
-**antes** do comando.
+Sem `--jogo`, os comandos valem para todos os Sorcery! encontrados nas bibliotecas do Steam
+(`jogos` lista quais são). Para um jogo só, passe a pasta **antes** do comando:
+
+```bat
+.venv\Scripts\python -m sorcery_legivel --jogo "D:\SteamLibrary\steamapps\common\Sorcery! 3" instalar
+```
 
 ## Como funciona
 
@@ -68,7 +75,10 @@ descritor `.font` ("fontex02") mais uma imagem com todas as letras. O mod gera e
 arquivos a partir da fonte nova e monta um `common.obb` novo, igual ao original exceto pelas
 fontes trocadas. Os detalhes dos formatos estão em [docs/formatos.md](docs/formatos.md).
 
-O backup do original fica em `backup/` (cerca de 210 MB, fora do git).
+O backup do original fica em `backup/<nome do jogo>/` (cerca de 210 MB por jogo, fora do git).
+
+Os três jogos usam o mesmo `common.obb`, idêntico byte a byte, então as fontes trocadas são
+as mesmas em todos.
 
 ## Estrutura
 

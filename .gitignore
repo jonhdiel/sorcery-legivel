@@ -19,3 +19,6 @@ previa/
 *.pfx
 credentials.json
 .claude/settings.local.json
+
+# Pacotes de release
+dist/

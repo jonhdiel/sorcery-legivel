@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## Próxima versão
+
+- Suporte a *Sorcery! 3* e *Sorcery! 4*: os comandos encontram sozinhos todos os Sorcery!
+  nas bibliotecas do Steam e aplicam em cada um. O comando `jogos` lista os encontrados.
+- Backup separado por jogo em `backup/<nome do jogo>/`. O backup da 1.0 é movido
+  automaticamente para `backup/Sorcery!/`.
+- `restaurar` não faz nada em jogos onde o mod nunca foi instalado.
+
 ## 1.0.0 (2026-12-10)
 
 Primeira versão, testada no Sorcery! (partes 1 e 2, Steam).
