@@ -24,7 +24,7 @@ import sys
 
 from PIL import Image
 
-from . import appack, fontex, gerador, previa
+from . import appack, fontex, gerador, livro, previa
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STEAM_PADRAO = r"C:\Program Files (x86)\Steam"
@@ -179,6 +179,11 @@ def _gerar_tudo(origem: str, args) -> dict[str, appack.ArquivoNovo]:
             substituicoes[nome + ".font"] = appack.ArquivoNovo(dados_font, comprimir=True)
             substituicoes[nome + ".ktx"] = appack.ArquivoNovo(png)
             print(f"  {nome} <- {os.path.basename(ttf)}")
+        if not getattr(args, "sem_livro", False) and "spellBook.json" in pac:
+            so = {int(x) for x in args.livro_paginas.split(",")} if getattr(args, "livro_paginas", None) else None
+            op = livro.OpcoesLivro(fonte=_arquivo_familia(args.familia, "Bold" if args.negrito else "Regular"))
+            for nome, png in livro.gerar(pac, op, so).items():
+                substituicoes[nome] = appack.ArquivoNovo(png)
     if not substituicoes:
         raise SystemExit("nenhuma das fontes conhecidas existe neste jogo")
     return substituicoes
@@ -260,6 +265,17 @@ def cmd_previa(args):
                 if rotulo == "depois":
                     atlas.save(os.path.join(pasta, f"{nome}-atlas.png"))
                 print("  ", destino)
+        for nome, novo in novas.items():
+            if nome.startswith("spellbook-"):
+                antes = livro.decodificar(pac.ler(nome)).crop((90, 1200, 934, 1900))
+                depois = Image.open(io.BytesIO(novo.dados)).convert("RGB").crop((90, 1200, 934, 1900))
+                lado = Image.new("RGB", (antes.width * 2 + 10, antes.height), "white")
+                lado.paste(antes, (0, 0)); lado.paste(depois, (antes.width + 10, 0))
+                escala = 430 / 1024  # tamanho aproximado da página na tela
+                lado = lado.resize((round(lado.width * escala), round(lado.height * escala)), Image.Resampling.LANCZOS)
+                destino = os.path.join(pasta, nome.replace(".ktx", ".png"))
+                lado.save(destino)
+                print("  ", destino)
 
 
 def _instalar(jogo: Jogo, args):
@@ -295,7 +311,8 @@ def _instalar(jogo: Jogo, args):
         raise SystemExit("não consegui substituir o arquivo: feche o jogo e tente de novo")
     est["instalado_sha256"] = _sha256(jogo.no_jogo)
     est["config"] = {"familia": os.path.basename(os.path.normpath(args.familia)), "tamanho": args.tamanho,
-                     "peso": args.peso, "espaco": args.espaco, "negrito": args.negrito}
+                     "peso": args.peso, "espaco": args.espaco, "negrito": args.negrito,
+                     "livro": not args.sem_livro, "livro_paginas": args.livro_paginas}
     jogo.salvar_estado(est)
     print("   pronto!")
 
@@ -345,6 +362,8 @@ def main(argv=None):
         sp.add_argument("--espaco", type=float, default=0, help="espaço extra entre letras, em %% do em")
         sp.add_argument("--negrito", action="store_true", help="usar a versão negrito no texto normal")
         sp.add_argument("--detalhes", action="store_true", help="mostrar mais informações")
+        sp.add_argument("--sem-livro", action="store_true", help="não mexer nas páginas do livro de magias")
+        sp.add_argument("--livro-paginas", help="só estas páginas do livro (ex.: 25,53), para testar")
 
     sub.add_parser("jogos", help="lista os Sorcery! encontrados").set_defaults(func=cmd_jogos)
     sub.add_parser("info").set_defaults(func=cmd_info)

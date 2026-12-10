@@ -1,3 +1,5 @@
 pillow>=11
 numpy>=2
 fonttools>=4.50
+opencv-python-headless>=4.8
+texture2ddecoder>=1.0
