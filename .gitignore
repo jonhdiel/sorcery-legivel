@@ -22,3 +22,6 @@ credentials.json
 
 # Pacotes de release
 dist/
+
+# Ferramentas baixadas automaticamente (crunch)
+ferramentas/

@@ -126,8 +126,9 @@ def _alinhar(f):
 def escrever_pacote(origem: str, destino: str, substituicoes: dict[str, ArquivoNovo]):
     """Cria `destino` igual a `origem`, trocando o conteúdo dos arquivos em `substituicoes`.
 
-    Os dados originais são copiados como estão; os arquivos novos vão no fim
-    da área de dados e o índice passa a apontar para eles.
+    O pacote é remontado na mesma ordem, cada arquivo alinhado em 16 bytes; os
+    trocados entram no lugar dos antigos, então o tamanho final fica perto do
+    original (importante: o jogo é 32 bits e mapeia os pacotes na memória).
     """
     with Pacote(origem) as pac:
         faltando = [n for n in substituicoes if n not in pac]
@@ -136,19 +137,16 @@ def escrever_pacote(origem: str, destino: str, substituicoes: dict[str, ArquivoN
         entradas = [Entrada(e.nome, e.posicao, e.tamanho, e.tamanho_real) for e in pac.entradas]
         with open(destino, "wb") as out:
             out.write(b"\0" * 16)  # cabeçalho, preenchido no fim
-            pac._f.seek(16)
-            restante = pac.fim_dados - 16
-            while restante > 0:
-                bloco = pac._f.read(min(restante, 8 << 20))
-                out.write(bloco)
-                restante -= len(bloco)
-            for e in entradas:
+            for e in sorted(entradas, key=lambda x: x.posicao):
                 if e.nome in substituicoes:
                     dados, real = substituicoes[e.nome].guardado()
-                    _alinhar(out)
-                    e.posicao = out.tell()
-                    e.tamanho, e.tamanho_real = len(dados), real
-                    out.write(dados)
+                else:
+                    pac._f.seek(e.posicao)
+                    dados, real = pac._f.read(e.tamanho), e.tamanho_real
+                _alinhar(out)
+                e.posicao = out.tell()
+                e.tamanho, e.tamanho_real = len(dados), real
+                out.write(dados)
             posicoes_nomes = []
             for e in entradas:
                 nb = e.nome.encode("utf-8")

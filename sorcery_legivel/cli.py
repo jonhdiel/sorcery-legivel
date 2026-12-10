@@ -182,8 +182,9 @@ def _gerar_tudo(origem: str, args) -> dict[str, appack.ArquivoNovo]:
         if getattr(args, "livro", False) and "spellBook.json" in pac:
             so = {int(x) for x in args.livro_paginas.split(",")} if getattr(args, "livro_paginas", None) else None
             op = livro.OpcoesLivro(fonte=_arquivo_familia(args.familia, "Bold" if args.negrito else "Regular"))
-            for nome, png in livro.gerar(pac, op, so).items():
-                substituicoes[nome] = appack.ArquivoNovo(png)
+            formato = "png" if getattr(args, "comando", "") == "previa" else "crn"
+            for nome, img in livro.gerar(pac, op, so, formato=formato).items():
+                substituicoes[nome] = appack.ArquivoNovo(img)
     if not substituicoes:
         raise SystemExit("nenhuma das fontes conhecidas existe neste jogo")
     return substituicoes
@@ -202,7 +203,10 @@ def _conferir(original: str, novo: str, substituicoes: dict[str, appack.ArquivoN
                 if nome.endswith(".font"):
                     fontex.ler(dados)
                 elif nome.endswith(".ktx"):
-                    Image.open(io.BytesIO(dados)).verify()
+                    if dados[:2] == b"Hx":  # Crunch: decodifica de verdade
+                        livro.decodificar(dados)
+                    else:
+                        Image.open(io.BytesIO(dados)).verify()
             elif a.ler_bruto(nome) != b.ler_bruto(nome):
                 raise RuntimeError(f"{nome}: arquivo original alterado")
     print("  pacote conferido.")
@@ -377,7 +381,7 @@ def main(argv=None):
         sp.add_argument("--negrito", action="store_true", help="usar a versão negrito no texto normal")
         sp.add_argument("--detalhes", action="store_true", help="mostrar mais informações")
         sp.add_argument("--livro", action="store_true",
-                        help="EXPERIMENTAL: reescrever as páginas do livro de magias (ainda grande demais para o jogo)")
+                        help="EXPERIMENTAL: reescrever também as descrições no livro de magias")
         sp.add_argument("--livro-paginas", help="só estas páginas do livro (ex.: 25,53), para testar")
 
     sub.add_parser("jogos", help="lista os Sorcery! encontrados").set_defaults(func=cmd_jogos)

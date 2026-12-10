@@ -9,18 +9,26 @@ fonte do jogo não as afeta. Para cada página:
      baixo, até um título em vermelho ("Requires...", "STAMINA") ou um espaço grande;
   3. apaga esse texto, reconstruindo o papel por inpainting;
   4. escreve a mesma descrição (de spellBook.json) com a fonte nova, mais escura;
-  5. guarda como PNG. O próprio jogo usa PNG dentro de .ktx em outras imagens, com o
-     mesmo .img ao lado, então o .img não muda.
+  5. comprime de volta em Crunch (DXT5, com mipmaps), como o original, usando o
+     compressor oficial crunch (BinomialLLC, domínio público).
+
+Precisa ser Crunch: em PNG cada página ocupa 4x mais, o common.obb passou de 784 MB e o
+jogo (32 bits) não conseguiu mais carregar as outras partes.
 
 Se a detecção não parecer confiável numa página, ela fica como está.
 """
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
+import os
 import re
 import struct
+import subprocess
+import tempfile
+import urllib.request
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 
@@ -38,6 +46,42 @@ LIMIAR_TINTA = 45        # quão mais escuro que o papel em volta conta como tin
 MIN_TINTA_LINHA = 40     # pixels de tinta para a linha (de pixels) contar como texto
 ESPACO_FIM = 45          # espaço vertical que separa o parágrafo do que vem acima
 COR_TEXTO = (30, 24, 20)
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CRUNCH = os.path.join(RAIZ, "ferramentas", "crunch", "crunch_x64.exe")
+CRUNCH_URL = "https://github.com/BinomialLLC/crunch/raw/master/bin/crunch_x64.exe"
+CRUNCH_SHA256 = "2d64b7e089cc4e73ff1b3f14e14ef7211a1e22918dbe614205cb93c131fe9d44"
+
+
+def garantir_crunch(mostrar=print) -> str:
+    """Baixa o compressor crunch na primeira vez e confere a assinatura SHA-256."""
+    if not os.path.exists(CRUNCH):
+        mostrar("   baixando o compressor crunch (só na primeira vez)...")
+        os.makedirs(os.path.dirname(CRUNCH), exist_ok=True)
+        with urllib.request.urlopen(CRUNCH_URL, timeout=60) as r:
+            dados = r.read()
+        with open(CRUNCH + ".tmp", "wb") as f:
+            f.write(dados)
+        os.replace(CRUNCH + ".tmp", CRUNCH)
+    with open(CRUNCH, "rb") as f:
+        sha = hashlib.sha256(f.read()).hexdigest()
+    if sha != CRUNCH_SHA256:
+        raise SystemExit(f"o arquivo {CRUNCH} não confere (SHA-256 {sha[:12]}…); apague e rode de novo")
+    return CRUNCH
+
+
+def comprimir_crunch(img: Image.Image) -> bytes:
+    """PNG -> .crn DXT5 com mipmaps, no mesmo formato das páginas originais."""
+    with tempfile.TemporaryDirectory() as d:
+        entrada, saida = os.path.join(d, "p.png"), os.path.join(d, "p.crn")
+        img.convert("RGBA").save(entrada)
+        r = subprocess.run([CRUNCH, "-file", entrada, "-out", saida, "-fileformat", "crn", "-DXT5",
+                            "-quality", "128", "-noprogress", "-quiet"],
+                           capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if r.returncode != 0 or not os.path.exists(saida):
+            raise RuntimeError(f"crunch falhou: {r.stdout[-300:]} {r.stderr[-300:]}")
+        with open(saida, "rb") as f:
+            return f.read()
 
 
 @dataclass
@@ -160,8 +204,9 @@ def escrever(img: Image.Image, p: Paragrafo, texto: str, op: OpcoesLivro) -> int
     return px
 
 
-def processar_pagina(nome: str, dados: bytes, texto: str, op: OpcoesLivro) -> tuple[str, bytes | None, str]:
-    """Devolve (nome, PNG novo ou None se pulada, mensagem)."""
+def processar_pagina(nome: str, dados: bytes, texto: str, op: OpcoesLivro,
+                     formato: str = "crn") -> tuple[str, bytes | None, str]:
+    """Devolve (nome, imagem nova [CRN ou PNG] ou None se pulada, mensagem)."""
     img = decodificar(dados)
     if img.size != (1024, 2048):
         return nome, None, f"tamanho inesperado {img.size}"
@@ -173,9 +218,14 @@ def processar_pagina(nome: str, dados: bytes, texto: str, op: OpcoesLivro) -> tu
         return nome, None, f"detecção duvidosa ({p.linhas} linhas, caixa {p.caixa})"
     nova = apagar(img, p)
     px = escrever(nova, p, texto, op)
-    buf = io.BytesIO()
-    nova.convert("RGBA").save(buf, "PNG", compress_level=6)
-    return nome, buf.getvalue(), f"{p.linhas} linhas -> fonte {px}px"
+    if formato == "png":  # só para a prévia
+        buf = io.BytesIO()
+        nova.save(buf, "PNG")
+        return nome, buf.getvalue(), f"{p.linhas} linhas -> fonte {px}px"
+    crn = comprimir_crunch(nova)
+    if crn[:2] != b"Hx" or struct.unpack_from(">HH", crn, 12) != (1024, 2048) or crn[18] != 2:
+        return nome, None, "crunch gerou um arquivo inesperado"
+    return nome, crn, f"{p.linhas} linhas -> fonte {px}px"
 
 
 def textos_das_paginas(spellbook_json: bytes) -> dict[int, str]:
@@ -197,11 +247,14 @@ def _trabalho(args):
     return processar_pagina(*args)
 
 
-def gerar(pacote, op: OpcoesLivro, so: set[int] | None = None, mostrar=print) -> dict[str, bytes]:
+def gerar(pacote, op: OpcoesLivro, so: set[int] | None = None, mostrar=print,
+          formato: str = "crn") -> dict[str, bytes]:
     """Gera as páginas novas a partir de um appack.Pacote aberto (o original)."""
+    if formato == "crn":
+        garantir_crunch(mostrar)
     textos = textos_das_paginas(pacote.ler("spellBook.json"))
     lista = paginas_do_pacote(pacote.nomes(), textos, so)
-    tarefas = [(n, pacote.ler(n), textos[i], op) for n, i in lista]
+    tarefas = [(n, pacote.ler(n), textos[i], op, formato) for n, i in lista]
     novas, puladas = {}, []
     with ProcessPoolExecutor() as ex:
         for k, (nome, png, msg) in enumerate(ex.map(_trabalho, tarefas, chunksize=4), 1):
