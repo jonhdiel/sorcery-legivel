@@ -1,0 +1,21 @@
+# Ambiente Python
+.venv/
+__pycache__/
+*.pyc
+
+# Arquivos gerados localmente (backup do jogo e imagens de prévia)
+backup/
+previa/
+*.obb
+*.obb.novo
+
+# Segredos e credenciais (não usados aqui, mas por segurança)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+.claude/settings.local.json
